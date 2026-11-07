@@ -2,6 +2,7 @@ package com.zhiwenxia.partclient
 
 import android.os.Bundle
 import android.content.Intent
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -75,7 +76,7 @@ class RoomActivity : ComponentActivity() {
 }
 
 private fun ComponentActivity.showScreen(screen: String) {
-    val prefs = getSharedPreferences("session", MODE_PRIVATE)
+    val prefs = getSharedPreferences("session", Context.MODE_PRIVATE)
     setContent {
         PartClientTheme {
             ClientScreen(
