@@ -3,7 +3,7 @@ info:
   title: Part Service API - Ratings
   version: 1.0.0
 servers:
-- url: /api/v1
+- url: /part-service/api/v1
 tags:
 - name: Ratings
 components:
@@ -225,6 +225,10 @@ components:
           description: 被评价用户 ID
         score:
           type: string
+          enum:
+          - good
+          - neutral
+          - bad
           description: 评分
         categoryCodes:
           type: array
@@ -233,6 +237,7 @@ components:
           description: 评价分类编码
         comment:
           type: string
+          nullable: true
           maxLength: 500
           description: 评价评论
       description: RatingRequest字段
@@ -259,12 +264,14 @@ components:
           description: 评价总数
         good_rate:
           type: number
+          format: double
           nullable: true
-          description: 好评率
+          description: 好评率；评价总数为零时返回 null
         bad_rate:
           type: number
+          format: double
           nullable: true
-          description: 差评率
+          description: 差评率；评价总数为零时返回 null
         risk_tags:
           type: array
           items:
@@ -277,6 +284,9 @@ paths:
       tags:
       - Ratings
       operationId: getMyRatingSummary
+      summary: 查询我的评价汇总
+      description: >-
+        设计意图：为用户提供个人评价情况的概览。功能说明：根据当前登录用户返回其评价汇总信息。
       security:
       - bearerAuth: []
       responses:
@@ -287,6 +297,9 @@ paths:
       tags:
       - Ratings
       operationId: rateTopicParticipant
+      summary: 评价主题参与者
+      description: >-
+        设计意图：让主题参与者在互动后记录对其他参与者的评价。功能说明：针对指定主题提交被评价用户、评分、分类和评论。
       security:
       - bearerAuth: []
       parameters:
@@ -306,6 +319,9 @@ paths:
       tags:
       - Ratings
       operationId: listRatingCategories
+      summary: 查询评价分类
+      description: >-
+        设计意图：向评价提交方提供可选的标准化评价分类。功能说明：返回当前支持的评价分类编码列表。
       responses:
         '200':
           $ref: '#/components/responses/RatingCategoriesResponse'
@@ -314,6 +330,9 @@ paths:
       tags:
       - Ratings
       operationId: listUserRatings
+      summary: 查询用户评价列表
+      description: >-
+        设计意图：展示指定用户收到的评价，便于了解其互动反馈。功能说明：按用户 ID 分页返回评价记录。
       parameters:
       - $ref: '#/components/parameters/userId'
       - $ref: '#/components/parameters/cursor'

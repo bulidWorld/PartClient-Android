@@ -3,7 +3,7 @@ info:
   title: Part Service API - Topics
   version: 1.0.0
 servers:
-- url: /api/v1
+- url: /part-service/api/v1
 tags:
 - name: Topics
 components:
@@ -13,6 +13,22 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    publisherNickname:
+      name: publisherNickname
+      in: query
+      required: false
+      schema:
+        type: string
+        description: 主题发布者昵称，按昵称精确匹配
+      description: 按主题发布者昵称精确筛选
+    title:
+      name: title
+      in: query
+      required: false
+      schema:
+        type: string
+        description: 主题标题关键词
+      description: 按主题标题进行包含匹配，忽略大小写
     status:
       name: status
       in: query
@@ -21,6 +37,15 @@ components:
         type: string
         description: 当前状态
       description: 当前状态
+    readStatus:
+      name: readStatus
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [all, read, unread]
+        default: all
+      description: 按当前用户对主题的已读状态筛选；不传或 all 表示全部
     cursor:
       name: cursor
       in: query
@@ -103,6 +128,14 @@ components:
         hasMore:
           type: boolean
           description: 是否还有更多数据
+        readCount:
+          type: integer
+          format: int64
+          description: 当前用户可见且符合其他筛选条件的已读主题总数，不受分页和 readStatus 筛选影响
+        unreadCount:
+          type: integer
+          format: int64
+          description: 当前用户可见且符合其他筛选条件的未读主题总数，不受分页和 readStatus 筛选影响
       description: Page字段
     ApiResponseTopic:
       allOf:
@@ -165,16 +198,16 @@ components:
         minAge:
           type: integer
           nullable: true
-          description: 最小年龄
+          description: 最小参与年龄；未设置时为空且不限制年龄下限
         maxAge:
           type: integer
           nullable: true
-          description: 最大年龄
+          description: 最大参与年龄；未设置时为空且不限制年龄上限
         genders:
           type: array
           items:
             type: string
-          description: 允许的性别列表
+          description: 允许参与的性别列表；未设置或为空时不限制性别
         expiresAt:
           type: string
           format: date-time
@@ -187,6 +220,9 @@ components:
           type: string
           format: date-time
           description: 创建时间
+        read:
+          type: boolean
+          description: 当前用户是否已读该主题
       description: Topic字段
     TopicRequest:
       type: object
@@ -203,15 +239,15 @@ components:
           description: 主题详细内容
         minAge:
           type: integer
-          description: 最小年龄
+          description: 最小参与年龄；未设置时数据库对应列为空且不限制年龄下限
         maxAge:
           type: integer
-          description: 最大年龄
+          description: 最大参与年龄；未设置时数据库对应列为空且不限制年龄上限
         genders:
           type: array
           items:
             type: string
-          description: 允许的性别列表
+          description: 允许参与的性别列表；未设置或为空时数据库对应列为空且不限制性别
         expiresAt:
           type: string
           format: date-time
@@ -272,10 +308,16 @@ paths:
       tags:
       - Topics
       operationId: listTopics
+      summary: 查询主题列表
+      description: >-
+        设计意图：帮助用户发现符合条件的主题并跟踪阅读状态。功能说明：支持发布者昵称、标题、主题状态和 readStatus（all/read/unread）筛选，按游标分页返回主题；响应同时包含每条主题的 read 状态以及匹配其他筛选条件的已读和未读总数，计数不受 readStatus 和分页影响。打开主题详情会记录为已读。
       security:
       - bearerAuth: []
       parameters:
+      - $ref: '#/components/parameters/publisherNickname'
+      - $ref: '#/components/parameters/title'
       - $ref: '#/components/parameters/status'
+      - $ref: '#/components/parameters/readStatus'
       - $ref: '#/components/parameters/cursor'
       - $ref: '#/components/parameters/limit'
       responses:
@@ -285,6 +327,9 @@ paths:
       tags:
       - Topics
       operationId: createTopic
+      summary: 发布主题
+      description: >-
+        设计意图：让用户发起主题并邀请符合条件的其他用户参与。功能说明：使用请求资料创建主题，并返回主题详情。
       security:
       - bearerAuth: []
       requestBody:
@@ -304,6 +349,9 @@ paths:
       tags:
       - Topics
       operationId: getTopic
+      summary: 查询主题详情
+      description: >-
+        设计意图：为用户查看主题内容及参与条件提供入口。功能说明：根据主题 ID 返回主题详情。
       security:
       - bearerAuth: []
       responses:
@@ -313,6 +361,9 @@ paths:
       tags:
       - Topics
       operationId: updateTopic
+      summary: 更新主题
+      description: >-
+        设计意图：允许主题发布者维护主题内容和参与条件。功能说明：根据请求资料更新指定主题并返回更新后的详情。
       security:
       - bearerAuth: []
       requestBody:
@@ -330,6 +381,9 @@ paths:
       tags:
       - Topics
       operationId: closeTopic
+      summary: 关闭主题
+      description: >-
+        设计意图：让主题发布者结束主题的后续参与流程。功能说明：关闭指定主题并返回更新后的主题信息。
       security:
       - bearerAuth: []
       parameters:
@@ -342,6 +396,9 @@ paths:
       tags:
       - Topics
       operationId: acceptTopic
+      summary: 接受主题邀请
+      description: >-
+        设计意图：记录用户接受参与指定主题的邀请。功能说明：为当前用户登记接受结果并返回参与回执。
       security:
       - bearerAuth: []
       parameters:
@@ -358,6 +415,9 @@ paths:
       tags:
       - Topics
       operationId: listTopicReceipts
+      summary: 查询主题参与回执
+      description: >-
+        设计意图：让用户查看自己收到或处理过的主题邀请状态。功能说明：按状态和游标分页返回当前用户的参与回执。
       security:
       - bearerAuth: []
       parameters:
@@ -376,6 +436,9 @@ paths:
       tags:
       - Topics
       operationId: readTopic
+      summary: 标记主题邀请已读
+      description: >-
+        设计意图：记录用户已查看指定主题邀请，便于更新未读状态。功能说明：将当前用户对应的主题回执标记为已读并返回回执。
       security:
       - bearerAuth: []
       parameters:

@@ -3,7 +3,7 @@ info:
   title: Part Service API - Users
   version: 1.0.0
 servers:
-- url: /api/v1
+- url: /part-service/api/v1
 tags:
 - name: Users
 components:
@@ -14,24 +14,36 @@ components:
       bearerFormat: JWT
   parameters: {}
   responses:
-    EmptyResponse:
-      description: Account and associated data deleted
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ApiResponseEmpty'
     CommunitiesResponse:
       description: Available communities
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiResponseCommunities'
+    EmptyResponse:
+      description: Account and associated data deleted
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponseEmpty'
     UserResponse:
       description: User profile
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiResponseUser'
+    CurrentUserResponse:
+      description: Current user profile with community name
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponseCurrentUser'
+    PublisherProfileResponse:
+      description: Publisher nickname and avatar
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponsePublisherProfile'
   schemas:
     ApiResponseEmpty:
       allOf:
@@ -105,6 +117,35 @@ components:
           nullable: true
           description: communityChangedAt字段
       description: User字段
+    CurrentUser:
+      allOf:
+      - $ref: '#/components/schemas/User'
+      - type: object
+        required:
+        - communityName
+        properties:
+          communityName:
+            type: string
+            description: 当前用户所属社区名称
+      description: CurrentUser字段
+    ApiResponseUser:
+      allOf:
+      - $ref: '#/components/schemas/ApiResponse'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/User'
+            description: 业务数据
+      description: ApiResponseUser字段
+    ApiResponseCurrentUser:
+      allOf:
+      - $ref: '#/components/schemas/ApiResponse'
+      - type: object
+        properties:
+          data:
+            $ref: '#/components/schemas/CurrentUser'
+            description: 当前用户资料及社区名称
+      description: ApiResponseCurrentUser字段
     ApiResponseCommunities:
       allOf:
       - $ref: '#/components/schemas/ApiResponse'
@@ -116,15 +157,33 @@ components:
               $ref: '#/components/schemas/Community'
             description: 业务数据
       description: ApiResponseCommunities字段
-    ApiResponseUser:
+    PublisherProfile:
+      type: object
+      required:
+      - publisherId
+      - nickname
+      properties:
+        publisherId:
+          type: string
+          format: uuid
+          description: 发布者用户 ID
+        nickname:
+          type: string
+          description: 用户昵称
+        avatarUrl:
+          type: string
+          nullable: true
+          description: 头像地址
+      description: 发布者公开资料
+    ApiResponsePublisherProfile:
       allOf:
       - $ref: '#/components/schemas/ApiResponse'
       - type: object
         properties:
           data:
-            $ref: '#/components/schemas/User'
+            $ref: '#/components/schemas/PublisherProfile'
             description: 业务数据
-      description: ApiResponseUser字段
+      description: ApiResponsePublisherProfile字段
     CommunityRequest:
       type: object
       required:
@@ -155,6 +214,10 @@ components:
       description: ProfileRequest字段
     Community:
       type: object
+      required:
+      - id
+      - name
+      - status
       properties:
         id:
           type: string
@@ -163,6 +226,9 @@ components:
         name:
           type: string
           description: name字段
+        status:
+          type: string
+          description: 社区状态
       description: Community字段
 paths:
   /me:
@@ -171,7 +237,8 @@ paths:
       - Users
       operationId: deleteCurrentUser
       summary: 注销当前账号并保留历史消息
-      description: 删除当前用户、身份、验证码及全部会话；同时删除其发布的主题、参与、推送收件和评价，以及其聊天室成员关系和已读记录。保留聊天室、全部历史消息和其他成员的已读位置，消息发送者 ID 与聊天室主题 ID 保留原值，其他成员仍可查询历史。不接受目标用户 ID。身份释放后可重新注册。
+      description: >-
+        设计意图：允许用户自行注销并释放身份，同时维持其他成员的历史会话可读性。功能说明：删除当前用户、身份、验证码及全部会话；同时删除其发布的主题、参与、推送收件和评价，以及其聊天室成员关系。保留聊天室、全部历史消息，消息发送者 ID 与聊天室主题 ID 保留原值，其他成员仍可查询历史。不接受目标用户 ID。身份释放后可重新注册。
       security:
       - bearerAuth: []
       responses:
@@ -183,15 +250,21 @@ paths:
       tags:
       - Users
       operationId: getCurrentUser
+      summary: 查询当前用户资料
+      description: >-
+        设计意图：为登录用户提供读取本人账号资料的入口。功能说明：根据访问令牌识别当前用户并返回其资料及所属社区名称。
       security:
       - bearerAuth: []
       responses:
         '200':
-          $ref: '#/components/responses/UserResponse'
+          $ref: '#/components/responses/CurrentUserResponse'
     patch:
       tags:
       - Users
       operationId: updateCurrentUser
+      summary: 更新当前用户资料
+      description: >-
+        设计意图：允许用户维护自己的个人资料。功能说明：根据请求中提供的资料字段更新当前登录用户并返回最新资料及所属社区名称。
       security:
       - bearerAuth: []
       requestBody:
@@ -203,12 +276,15 @@ paths:
         description: 请求参数
       responses:
         '200':
-          $ref: '#/components/responses/UserResponse'
+          $ref: '#/components/responses/CurrentUserResponse'
   /me/community:
     patch:
       tags:
       - Users
       operationId: changeCommunity
+      summary: 变更当前用户所属社区
+      description: >-
+        设计意图：允许用户将账号归属切换到另一个可用社区。功能说明：根据请求中的社区 ID 更新当前登录用户的社区归属并返回用户资料及新的社区名称。
       security:
       - bearerAuth: []
       requestBody:
@@ -220,12 +296,36 @@ paths:
         description: 请求参数
       responses:
         '200':
-          $ref: '#/components/responses/UserResponse'
+          $ref: '#/components/responses/CurrentUserResponse'
   /communities:
     get:
       tags:
       - Users
       operationId: listCommunities
+      summary: 查询可加入的社区
+      description: >-
+        设计意图：在注册或社区变更流程中提供可选社区信息。功能说明：返回当前可供用户加入的社区列表。
       responses:
         '200':
           $ref: '#/components/responses/CommunitiesResponse'
+  /publishers/{publisher_id}:
+    get:
+      tags:
+      - Users
+      operationId: getPublisherProfile
+      summary: 查询主题发布者公开资料
+      description: >-
+        设计意图：让用户识别主题发布者，同时限制公开展示的个人信息范围。功能说明：根据发布者用户 ID 返回昵称和头像。
+      parameters:
+      - name: publisher_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: 发布者用户 ID
+      responses:
+        '200':
+          $ref: '#/components/responses/PublisherProfileResponse'
+        '404':
+          description: User not found

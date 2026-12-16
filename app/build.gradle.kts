@@ -15,7 +15,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
-        buildConfigField("String", "API_BASE_URL", "\"http://192.168.100.54:8080/api/v1\"")
+        buildConfigField("String", "API_BASE_URL", "\"http://192.168.100.143:32012/part-service/api/v1\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -3,7 +3,7 @@ info:
   title: Part Service API - Rooms
   version: 1.0.0
 servers:
-- url: /api/v1
+- url: /part-service/api/v1
 tags:
 - name: Rooms
 components:
@@ -22,8 +22,8 @@ components:
         minimum: 1
         maximum: 100
         default: 20
-        description: limit字段
-      description: limit字段
+        description: 每页返回的消息数量，默认 20，最大 100
+      description: 每页返回的消息数量
     before:
       name: before
       in: query
@@ -31,8 +31,17 @@ components:
       schema:
         type: string
         format: uuid
-        description: before字段
-      description: before字段
+        description: 消息 ID；省略时从聊天室最新消息开始查询
+      description: 填入上一页返回的 nextCursor，以获取更早的消息
+    roomCursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+        description: 上一页最后一个聊天室 ID
+      description: 填入上一页返回的 nextCursor 以读取后续聊天室
     messageId:
       name: messageId
       in: path
@@ -64,12 +73,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiResponseMessages'
-    ReadResponse:
-      description: Updated read position
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ApiResponseRead'
     RoomResponse:
       description: Chat room
       content:
@@ -142,15 +145,6 @@ components:
             $ref: '#/components/schemas/PageOfMessages'
             description: 业务数据
       description: ApiResponseMessages字段
-    ApiResponseRead:
-      allOf:
-      - $ref: '#/components/schemas/ApiResponse'
-      - type: object
-        properties:
-          data:
-            $ref: '#/components/schemas/ReadPosition'
-            description: 业务数据
-      description: ApiResponseRead字段
     ApiResponseRoom:
       allOf:
       - $ref: '#/components/schemas/ApiResponse'
@@ -256,31 +250,6 @@ components:
             $ref: '#/components/schemas/Room'
           description: 列表数据
       description: PageOfRooms字段
-    ReadPosition:
-      type: object
-      required:
-      - roomId
-      - lastReadMessageId
-      properties:
-        roomId:
-          type: string
-          format: uuid
-          description: 聊天室 ID
-        lastReadMessageId:
-          type: string
-          format: uuid
-          description: 最后已读消息 ID
-      description: ReadPosition字段
-    ReadRequest:
-      type: object
-      required:
-      - lastReadMessageId
-      properties:
-        lastReadMessageId:
-          type: string
-          format: uuid
-          description: 最后已读消息 ID
-      description: ReadRequest字段
     Room:
       type: object
       required:
@@ -319,8 +288,14 @@ paths:
       tags:
       - Rooms
       operationId: listRooms
+      summary: 查询我的聊天室列表
+      description: >-
+        设计意图：集中展示当前用户可访问的聊天室。功能说明：按创建时间倒序分页返回当前用户参与的聊天室；首次省略 cursor，后续使用上一页 nextCursor 读取更早创建的聊天室。limit 默认 20，最大 100。
       security:
       - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/roomCursor'
+      - $ref: '#/components/parameters/limit'
       responses:
         '200':
           $ref: '#/components/responses/RoomsResponse'
@@ -329,6 +304,9 @@ paths:
       tags:
       - Rooms
       operationId: getRoom
+      summary: 查询聊天室详情
+      description: >-
+        设计意图：在进入会话前获取指定聊天室信息。功能说明：校验当前用户对聊天室的访问权限并返回聊天室详情。
       security:
       - bearerAuth: []
       parameters:
@@ -341,6 +319,9 @@ paths:
       tags:
       - Rooms
       operationId: listMessages
+      summary: 查询聊天室消息
+      description: >-
+        校验当前用户的聊天室访问权限，并按消息创建时间倒序分页返回消息（最新消息在前）。首次请求省略 before，获取最近的消息；后续请求将上一页返回的 nextCursor 作为 before，获取更早的消息。limit 指定每页数量，默认 20，最大 100。
       security:
       - bearerAuth: []
       parameters:
@@ -354,6 +335,9 @@ paths:
       tags:
       - Rooms
       operationId: sendMessage
+      summary: 发送聊天室消息
+      description: >-
+        设计意图：允许聊天室成员向会话发送消息，并支持客户端请求幂等。功能说明：向指定聊天室提交消息内容及客户端消息 ID，返回创建后的消息。
       security:
       - bearerAuth: []
       parameters:
@@ -368,30 +352,29 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/MessageResponse'
-  /rooms/{roomId}/read:
-    post:
+  /rooms/{roomId}/messages/last:
+    get:
       tags:
       - Rooms
-      operationId: markRoomRead
+      operationId: getLastMessage
+      summary: 查询聊天室最后一条消息
+      description: >-
+        校验当前用户的聊天室访问权限，并返回指定聊天室按创建时间排序的最后一条消息。
       security:
       - bearerAuth: []
       parameters:
       - $ref: '#/components/parameters/roomId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReadRequest'
-        description: 请求参数
       responses:
         '200':
-          $ref: '#/components/responses/ReadResponse'
+          $ref: '#/components/responses/MessageResponse'
   /rooms/{roomId}/messages/{messageId}/recall:
     post:
       tags:
       - Rooms
       operationId: recallMessage
+      summary: 撤回聊天室消息
+      description: >-
+        设计意图：允许消息发送者撤回自己已发送的消息。功能说明：在指定聊天室中撤回指定消息并返回更新后的消息状态。
       security:
       - bearerAuth: []
       parameters:

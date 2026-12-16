@@ -3,7 +3,7 @@ info:
   title: Part Service API - Auth
   version: 1.0.0
 servers:
-- url: /api/v1
+- url: /part-service/api/v1
 tags:
 - name: Auth
 components:
@@ -184,7 +184,6 @@ components:
       required:
       - identityType
       - identityValue
-      - password
       - nickname
       - communityId
       properties:
@@ -196,14 +195,15 @@ components:
           description: 身份值
         code:
           type: string
-          description: 注册验证码；全局配置 register_verify_code 为 true 时必填，为 false 时可省略
+          description: 注册验证码；注册时必须校验，开发环境可使用万能验证码
         password:
           type: string
           minLength: 8
           maxLength: 72
-          description: 登录密码（8 至 72 个字符）
+          description: 可选登录密码；提供时长度为 8 至 72 个字符
         nickname:
           type: string
+          minLength: 1
           maxLength: 32
           description: 用户昵称
         communityId:
@@ -269,6 +269,9 @@ paths:
       tags:
       - Auth
       operationId: sendCode
+      summary: 发送身份验证码
+      description: >-
+        设计意图：在注册或登录等身份验证流程中验证用户对邮箱或手机号的控制权。功能说明：按身份类型、身份值和用途发送验证码，并返回有效期及再次发送时间。
       requestBody:
         required: true
         content:
@@ -284,6 +287,9 @@ paths:
       tags:
       - Auth
       operationId: register
+      summary: 注册用户账号
+      description: >-
+        设计意图：将经过身份验证的新用户纳入指定社区。功能说明：校验身份验证码及注册资料，创建账号并返回登录令牌和用户资料。
       requestBody:
         required: true
         content:
@@ -299,6 +305,9 @@ paths:
       tags:
       - Auth
       operationId: login
+      summary: 用户登录
+      description: >-
+        设计意图：验证用户身份并建立登录会话。功能说明：支持验证码或密码方式登录，成功后返回访问令牌、刷新令牌和用户资料。
       requestBody:
         required: true
         content:
@@ -314,6 +323,9 @@ paths:
       tags:
       - Auth
       operationId: refresh
+      summary: 刷新用户令牌
+      description: >-
+        设计意图：让已登录用户在访问令牌过期后继续使用服务。功能说明：校验刷新令牌并签发新令牌及用户资料。
       requestBody:
         required: true
         content:
@@ -329,6 +341,9 @@ paths:
       tags:
       - Auth
       operationId: logout
+      summary: 用户注销登录
+      description: >-
+        设计意图：允许当前用户主动结束当前会话。功能说明：根据访问令牌识别用户，并使用请求中的刷新令牌注销会话。
       security:
       - bearerAuth: []
       requestBody:
@@ -346,8 +361,9 @@ paths:
       tags:
       - Auth
       operationId: changePassword
-      summary: 修改当前登录用户的密码
-      description: 用户身份仅从 bearer access token 确定。请求中不接受 userId，服务端必须校验 currentPassword 属于令牌对应用户。
+      summary: 修改当前用户密码
+      description: >-
+        设计意图：允许登录用户安全更新自己的密码。功能说明：身份仅由 bearer access token 确定，校验当前密码后设置新密码；请求不接受 userId。
       security:
       - bearerAuth: []
       requestBody:
